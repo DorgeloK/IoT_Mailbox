@@ -1,4 +1,3 @@
-python3 -u - <<'PY'
 import time
 from smbus2 import SMBus
 
@@ -36,4 +35,3 @@ time.sleep(1)
 check_light()
 
 print("\nALL TESTS PASSED")
-PY
