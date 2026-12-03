@@ -1,5 +1,6 @@
 import time
-from smbus2 import SMBus
+import SI1145
+import grovepi
 
 def check_light():
     sensor = SI1145.SI1145()
