@@ -74,8 +74,6 @@ from Actuator import Actuator
 
 from ButtonResource import ButtonResource
 from LedResource import LedResource
-from TimeResource import TimeResource
-from RotaryAngleResource import RotaryAngleResource
 
 from grove_pi_interface import GrovePiInteractor
 
@@ -84,10 +82,10 @@ from grove_pi_interface import GrovePiInteractor
 NETWORK_INTERFACE = "eth0"
 
 LED0_PIN           = int( 4 )
-BUTTON0_PIN        = int( 3 )
-POTENTIOMETER0_PIN = int( 0 )
+BUTTON0_PIN        = int( 2 )
 
-LOCAL_IP = get_ip_address_by_if_name( NETWORK_INTERFACE )
+PUB_IP = get_ip_address_by_if_name( NETWORK_INTERFACE )
+SUB_IP = "172.16.33.43"
 
 # globals
 
@@ -96,7 +94,7 @@ logger = log.setup_custom_logger( "mqtt_thing_main" )
 
 lock = threading.Lock()
 resources = { }
-mqtt_client = mqttconfig.setup_mqtt_client( LOCAL_IP )
+mqtt_client = mqttconfig.setup_mqtt_client( PUB_IP )
 
 # Create a single instance of the GrovePi interactor
 gpi = GrovePiInteractor()
@@ -125,12 +123,6 @@ def signal_handler( *args ):
   # Stop the GrovePi interactor
   gpi.stop_interactor()
 
-
-  # stop the clock resource
-  lock.acquire()
-  ( resources[ 'clock0' ] ).running = False
-  lock.release()
-
   mqtt_client.loop_stop()
   mqtt_client.disconnect()
 
@@ -145,29 +137,16 @@ def main():
                                            lock = lock, \
                                            mqtt_client = mqtt_client, \
                                            running = True, \
-                                           pub_topic = LOCAL_IP + "/sensors/button0", \
+                                           pub_topic = PUB_IP + "/sensors/button0", \
                                            polling_interval = float( 0.15 ), \
                                            sampling_resolution = int( 2 ) )
 
   resources[ 'led0' ] = LedResource( connector = LED0_PIN, \
                                      mqtt_client = mqtt_client, \
-                                     sub_topic = LOCAL_IP + "/sensors/button0", \
+                                     sub_topic = PUB_IP + "/sensors/button0", \
                                      nuances_resolution = int( 2 ) )
 
-  resources[ 'clock0' ] = TimeResource( lock = lock, \
-                                        mqtt_client = mqtt_client, \
-                                        running = True, \
-                                        pub_topic = LOCAL_IP + "/stuff/clock0", \
-                                        pub_interval = float( 2.0 ) )
-
-  resources[ 'potentiometer0' ] = RotaryAngleResource( connector = POTENTIOMETER0_PIN, \
-                                                       lock = lock, \
-                                                       mqtt_client = mqtt_client, \
-                                                       running = True, \
-                                                       pub_topic = LOCAL_IP + "/sensors/potentiometer0", \
-                                                       polling_interval = float( 0.4 ), \
-                                                       sampling_resolution = int( 1024 ) )
-
+  
   # Start the GrovePi interactor thread to be able
   # to send/receive to/from the GrovePi board.
   gpi.start()
@@ -178,8 +157,6 @@ def main():
     if isinstance( value, Sensor ):
       value.start()
 
-  # start time resource
-  ( resources[ 'clock0' ] ).start()
 
 
   '''
