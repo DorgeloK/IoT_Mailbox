@@ -7,7 +7,9 @@ Mail arrives when BOTH things happen, in this order:
 
 Once mail is detected it stays "present" (no repeated messages) until the button is pressed.
 
-Wiring (GrovePi):  PIR on D7 | button on D2 | Si1145 sunlight sensor on an I2C port (address 0x60)
+Wiring (GrovePi):  PIR on D7 | button on D2 | Si1145 sunlight sensor on an I2C port
+The sunlight sensor is read with your SI1145 library, the same way your diagnostic-test.py does it, so
+SI1145.py (and the I2C.py it uses, with your changes) must be in the SAME folder as this file.
 Run on the Pi:     python3 mail_detector.py        (Ctrl+C once to stop, then wait a second)
 Test on a laptop:  MAILBOX_SIMULATE=1 python3 mail_detector.py
 Do not run it at the same time as another program that uses the GrovePi (like mqttthing.py).
@@ -21,7 +23,6 @@ import signal
 # ------------------------------------------------------------ settings
 PIR_PORT = 7 # D7
 BUTTON_PORT = 2 # D2
-LIGHT_ADDR = 0x60 # I2C address of the sunlight sensor
 
 SIMULATE = os.environ.get("MAILBOX_SIMULATE", "") == "1"
 
@@ -52,27 +53,15 @@ def stop(signum, frame):
 # ------------------------------------------------------------ hardware
 class RealHardware(object):
     def __init__(self):
-        import grovepi # imported here so a laptop can still run the simulation
-        import smbus
+        # Same order as your diagnostic-test.py: the SI1145 library first, then GrovePi.
+        # Imported here so a laptop can still run the simulation without these libraries.
+        import SI1145
+        import grovepi
+        self.SI1145 = SI1145
         self.grovepi = grovepi
-        self.bus = smbus.SMBus(1) # I2C bus 1
+        self.sensor = SI1145.SI1145() # create the sunlight sensor BEFORE the pins are configured, like TEST 1 in your diagnostic
         grovepi.pinMode(PIR_PORT, "INPUT")
         grovepi.pinMode(BUTTON_PORT, "INPUT")
-        self.light_ready = False # the sensor is set up on first use (and again after an error)
-
-    def _setup_light(self):
-        b = self.bus
-        part = b.read_byte_data(LIGHT_ADDR, 0x00) # chip ID, should be 0x45
-        if part not in (0x45, 0x46, 0x47):
-            raise IOError("unexpected light sensor ID %s" % hex(part))
-        b.write_byte_data(LIGHT_ADDR, 0x18, 0x01) # reset the chip
-        time.sleep(0.02)
-        b.write_byte_data(LIGHT_ADDR, 0x07, 0x17) # unlock key from the datasheet
-        time.sleep(0.02)
-        b.write_byte_data(LIGHT_ADDR, 0x17, 0x30) # measure visible + infrared
-        b.write_byte_data(LIGHT_ADDR, 0x18, 0xA1) # store that choice in the chip
-        time.sleep(0.02)
-        self.light_ready = True
 
     def pir(self):
         return self.grovepi.digitalRead(PIR_PORT) # 1 = motion
@@ -82,13 +71,11 @@ class RealHardware(object):
 
     def ir(self):
         try:
-            if not self.light_ready:
-                self._setup_light()
-            self.bus.write_byte_data(LIGHT_ADDR, 0x18, 0x06) # take one measurement
-            time.sleep(0.1) # wait for it
-            return self.bus.read_word_data(LIGHT_ADDR, 0x24) # infrared result
+            if self.sensor is None:
+                self.sensor = self.SI1145.SI1145() # set the sensor up again after an error
+            return self.sensor.readIR() # infrared value from your SI1145 library
         except OSError:
-            self.light_ready = False # set the chip up again next time
+            self.sensor = None # forces a fresh setup on the next try
             raise
 
 
