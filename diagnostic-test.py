@@ -2,36 +2,45 @@ import time
 from smbus2 import SMBus
 
 def check_light():
-    with SMBus(1) as bus:
-        value = bus.read_byte_data(0x60, 0x00)
-        print("Sunlight chip ID:", hex(value))
+    sensor = SI1145.SI1145()
+    vis = sensor.readVisible()
+    IR = sensor.readIR()
+    UV = sensor.readUV()
+    uvIndex = UV / 100.0
+    print('Vis:            ' + str(vis))
+    print('IR:             ' + str(IR))
+    print('UV:             ' + str(UV))
 
-print("\nTEST 1: Sunlight before GrovePi")
-check_light()
+def main():
+    while True:
+        print("\nTEST 1: Sunlight before GrovePi")
+        check_light()
+        
+        print("\nTEST 2: Import GrovePi")
+        import grovepi
+        time.sleep(1)
+        check_light()
+        
+        print("\nTEST 3: Configure motion sensor")
+        grovepi.pinMode(7, "INPUT")
+        time.sleep(1)
+        check_light()
+        
+        print("\nTEST 4: Configure button")
+        grovepi.pinMode(2, "INPUT")
+        time.sleep(1)
+        check_light()
+        
+        print("\nTEST 5: Read motion")
+        print(grovepi.digitalRead(7))
+        time.sleep(1)
+        check_light()
+        
+        print("\nTEST 6: Read button")
+        print(grovepi.digitalRead(2))
+        time.sleep(1)
+        check_light()
+        
+        print("\nALL TESTS PASSED")
 
-print("\nTEST 2: Import GrovePi")
-import grovepi
-time.sleep(1)
-check_light()
-
-print("\nTEST 3: Configure motion sensor")
-grovepi.pinMode(7, "INPUT")
-time.sleep(1)
-check_light()
-
-print("\nTEST 4: Configure button")
-grovepi.pinMode(2, "INPUT")
-time.sleep(1)
-check_light()
-
-print("\nTEST 5: Read motion")
-print(grovepi.digitalRead(7))
-time.sleep(1)
-check_light()
-
-print("\nTEST 6: Read button")
-print(grovepi.digitalRead(2))
-time.sleep(1)
-check_light()
-
-print("\nALL TESTS PASSED")
+main()
